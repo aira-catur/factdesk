@@ -104,11 +104,13 @@ $("chk-invalid").addEventListener("click", () => {
 
 $("chk-policy").addEventListener("click", () => {
   const runtime = chat.getRuntime();
+  const site = chat.getSite();
+  const peerOrigin = new URL(site.links.networks.story_forge.fact_desk).origin;
   const evil = runtime.checkPeerPolicy("https://evil.example");
-  const good = runtime.checkPeerPolicy("http://127.0.0.1:8081");
+  const good = runtime.checkPeerPolicy(peerOrigin);
   out(
     `Origin https://evil.example -> ${evil.ok ? "ALLOWED (unexpected!)" : "DENIED: " + evil.reason}\n` +
-    `Origin http://127.0.0.1:8081 (FactDesk) -> ${good.ok ? "allowed by allowed_peers" : "DENIED: " + good.reason}\n\n` +
+    `Origin ${peerOrigin} (FactDesk) -> ${good.ok ? "allowed by allowed_peers" : "DENIED: " + good.reason}\n\n` +
     `Peer contact also needs your consent, every time, per origin (Spec section 5).`
   );
 });

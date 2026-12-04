@@ -56,6 +56,12 @@ try {
   await waitFor(`${SITE_B}/agent-manifest.json`);
   check("both sites serve their manifests over HTTP (two origins)", true);
 
+  // The peer binding in links.json decides where the FactDesk call goes:
+  // in production that is the FactDesk origin served from its own repo via
+  // CDN, so derive the expected consent/policy origin from the binding.
+  const linksDoc = JSON.parse(await readFile(join(projectRoot, "site-a/links.json"), "utf8"));
+  const PEER_ORIGIN = new URL(linksDoc.networks.story_forge.fact_desk).origin;
+
   // ---------- validation units ----------
   const storyForgeDef = JSON.parse(await readFile(join(projectRoot, "site-a/story_forge.network.json"), "utf8"));
   const factDeskDef = JSON.parse(await readFile(join(projectRoot, "site-b/fact_desk.network.json"), "utf8"));
@@ -91,7 +97,7 @@ try {
   // ---------- peer policy ----------
   runtime.callerManifest = siteA.manifest;
   check("unlisted origin is denied by peer policy", !runtime.checkPeerPolicy("https://evil.example").ok);
-  check("FactDesk origin is allowed by peer policy", runtime.checkPeerPolicy("http://127.0.0.1:8081").ok);
+  check("FactDesk origin is allowed by peer policy", runtime.checkPeerPolicy(PEER_ORIGIN).ok);
 
   // ---------- the full storyboard flow, cross-origin ----------
   const result = await runtime.run(siteA, {
@@ -105,7 +111,7 @@ try {
   const scene1 = studio.state.scenes[0] ? studio.state.scenes[0].narration : "";
   check("the planted archive error was corrected by FactDesk (July 20, 1969)", scene1.includes("July 20, 1969"), scene1.slice(0, 160));
   check("the correction keeps the splashdown fact straight", scene1.includes("splashdown"));
-  check("consent was requested exactly once, for the FactDesk origin", consentCalls.length === 1 && consentCalls[0].origin === "http://127.0.0.1:8081", JSON.stringify(consentCalls));
+  check("consent was requested exactly once, for the FactDesk origin", consentCalls.length === 1 && consentCalls[0].origin === PEER_ORIGIN, JSON.stringify(consentCalls));
   check("every write action asked for confirmation (title + 3 scenes)", confirmCalls.filter((a) => a === "set_title").length === 1 && confirmCalls.filter((a) => a === "add_scene").length === 3, JSON.stringify(confirmCalls));
   check("the run stayed inside its step budget", result.steps > 0 && result.steps <= 40, `steps=${result.steps}`);
   check("exactly one peer call was made", result.peerCalls === 1, `peerCalls=${result.peerCalls}`);
